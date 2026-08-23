@@ -1,0 +1,33 @@
+[SYNTHETIC SAMPLE DATA - for pipeline testing purposes only, not a real transcript]
+Ticker: AAPL
+Company: Apple Inc.
+Source type: Earnings Call Excerpt (Q3, illustrative)
+
+CFO Opening Remarks:
+Revenue for the quarter came in above our internal guidance, driven primarily by
+strong Services growth and resilient demand for the iPhone lineup in emerging
+markets. Gross margin expanded by roughly 150 basis points year-over-year,
+reflecting a more favorable product mix and cost discipline across our supply
+base.
+
+That said, we want to be transparent about a few headwinds. We continue to see
+elevated lead times for certain advanced semiconductor components sourced from
+a concentrated group of suppliers in East Asia. While we have diversified some
+of our sourcing over the past two years, a renewed round of regional export
+restrictions could meaningfully disrupt production schedules heading into the
+holiday quarter. We are actively building buffer inventory and qualifying
+secondary suppliers to mitigate this risk, but we are not yet fully insulated
+from it.
+
+On the demand side, currency headwinds in Japan and parts of Europe modestly
+weighed on reported revenue, though underlying unit demand remained healthy.
+Management remains confident in the multi-year growth trajectory for Services
+and wearables, and reiterated a constructive full-year outlook, while flagging
+supply chain concentration as the primary near-term risk to watch.
+
+Analyst Q&A Highlight:
+Q: "Can you quantify the potential impact if export restrictions tighten
+further?"
+A: "It's difficult to size precisely today. We'd characterize the risk as
+moderate but rising, and it is the single largest variable in our production
+planning for the next two quarters."

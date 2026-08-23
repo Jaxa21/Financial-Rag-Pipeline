@@ -1,0 +1,29 @@
+[SYNTHETIC SAMPLE DATA - for pipeline testing purposes only, not a real article]
+Ticker: NVDA
+Company: NVIDIA Corporation
+Source type: Financial News Article (illustrative)
+
+Headline: NVIDIA Data Center Demand Remains Robust Despite Export Rule Overhang
+
+Demand for NVIDIA's data center accelerators remains a key bright spot this
+earnings season, with cloud hyperscalers continuing to place large orders as
+they build out AI training and inference capacity. Backlog commentary from
+management suggests visibility extends well into the following fiscal year,
+underscoring the durability of AI-related capital expenditure among the
+largest cloud providers.
+
+The primary overhang flagged by management and analysts alike continues to be
+regulatory: evolving export control rules covering advanced AI chips to
+certain overseas markets introduce ongoing uncertainty around addressable
+market size and could require further product segmentation by region.
+Management noted it is monitoring the regulatory environment closely and has
+built some flexibility into its product roadmap to adapt if rules shift again.
+
+Supply constraints on advanced packaging capacity were also mentioned as a
+secondary, though improving, bottleneck, with management indicating that
+capacity additions from packaging partners should ease constraints over the
+coming quarters.
+
+Sentiment among covering analysts remained broadly positive, with most
+reiterating bullish ratings, though a handful trimmed near-term estimates to
+reflect the regulatory uncertainty around export rules.
