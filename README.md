@@ -102,39 +102,6 @@ Results on the bundled set (1 December 2026):
 
 The sentences were written to be fairly unambiguous, so both models score high. A harder benchmark such as Financial PhraseBank would separate them better.
 
-## Testing
-
-```bash
-pip install -e ".[dev]"
-pytest
-ruff check . && ruff format --check .
-```
-
-The tests use deterministic fake embeddings, a fake LLM and fake HTTP sessions, so they run offline in a couple of seconds. They cover ingestion of all three sources, SEC section extraction, index idempotency, retrieval filters, grounding, caching, failure handling, the Polars aggregations, evaluation metrics and the CLI end to end.
-
-## Project structure
-
-```
-financial-rag-pipeline/
-├── src/financial_rag/
-│   ├── cli.py            # run and eval commands
-│   ├── config.py         # settings loaded from the environment
-│   ├── schema.py         # Pydantic schemas, label thresholds
-│   ├── ingest.py         # local files and yfinance news
-│   ├── sec.py            # SEC EDGAR client and section extraction
-│   ├── vectorstore.py    # chunking, embeddings, Chroma
-│   ├── extract.py        # retrieval, structured extraction, grounding
-│   ├── cache.py          # JSON cache for LLM answers
-│   ├── analyze.py        # Polars aggregations
-│   ├── evaluation.py     # metrics, LLM and FinBERT classifiers
-│   └── llm.py            # OpenAI or Gemini chat model
-├── tests/
-├── eval/sentiment_eval.csv
-├── sample_data/
-├── .github/workflows/ci.yml
-├── pyproject.toml
-└── requirements.txt
-```
 
 ## Limitations
 
