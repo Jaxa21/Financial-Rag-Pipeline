@@ -1,0 +1,27 @@
+[SYNTHETIC SAMPLE DATA - for pipeline testing purposes only, not a real article]
+Ticker: AAPL
+Company: Apple Inc.
+Source type: Financial News Article (illustrative)
+
+Headline: Apple Faces Fresh Scrutiny Over App Store Fees in Europe
+
+European regulators opened a new review of Apple's App Store fee structure this
+week, examining whether recent changes to developer terms comply with digital
+competition rules. A formal finding against the company could force further
+changes to commission rates in the region and would add to a growing list of
+regulatory disputes on several continents.
+
+Analysts estimate that the Services segment, which includes App Store
+commissions, now contributes an outsized share of group gross profit. Any
+sustained pressure on commission rates would therefore weigh on margins more
+than on headline revenue. Several brokers trimmed their Services growth
+assumptions for next year to reflect the higher regulatory risk.
+
+Hardware demand indicators were more reassuring. Channel checks pointed to
+stable iPhone sell-through in the United States and a modest recovery in China
+after two weak quarters, and accessory sales were described as in line with
+seasonal patterns.
+
+Overall, analyst commentary turned slightly more cautious, with regulatory
+pressure on Services margins cited as the main debate for the stock heading
+into the next earnings report.
