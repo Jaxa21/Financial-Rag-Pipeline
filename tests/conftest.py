@@ -11,6 +11,18 @@ from financial_rag.config import Settings
 from financial_rag.schema import DocumentAssessment, FinancialInsight
 
 ROOT = Path(__file__).resolve().parents[1]
+ENVIRONMENT_VARIABLES = (
+    "LLM_PROVIDER",
+    "LLM_MODEL",
+    "LLM_REQUESTS_PER_MINUTE",
+    "LLM_TIMEOUT",
+    "OPENAI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GEMINI_API_KEY",
+    "EMBEDDING_MODEL",
+    "SEC_USER_AGENT",
+    "OUTPUT_DIR",
+)
 SAMPLE_DATA = ROOT / "sample_data"
 
 
@@ -63,6 +75,13 @@ def make_insight(
         n_chunks=2,
         model="test-model",
     )
+
+
+@pytest.fixture(autouse=True)
+def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ENVIRONMENT_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("financial_rag.cli.load_dotenv", lambda: None)
 
 
 @pytest.fixture

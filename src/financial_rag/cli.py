@@ -56,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument(
         "--models", nargs="+", choices=["llm", "finbert"], default=["llm", "finbert"]
     )
+    evaluate.add_argument("--batch-size", type=int, default=15, help="sentences per LLM request")
     evaluate.add_argument("--output-dir", type=Path)
     return parser
 
@@ -91,6 +92,7 @@ def run_pipeline(args: argparse.Namespace, settings: Settings) -> int:
         logger.error("Nothing to analyse")
         return 1
     logger.info("Loaded %d documents from %s", len(documents), args.source)
+    logger.info("Using %s model %s", settings.llm_provider, settings.llm_model)
 
     chain = build_extraction_chain(settings)
     store = build_vectorstore(documents, get_embedding_model(settings.embedding_model), settings)
@@ -130,7 +132,10 @@ def run_pipeline(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def run_eval(args: argparse.Namespace, settings: Settings) -> int:
-    factories = {"llm": lambda: build_llm_classifier(settings), "finbert": build_finbert_classifier}
+    factories = {
+        "llm": lambda: build_llm_classifier(settings, args.batch_size),
+        "finbert": build_finbert_classifier,
+    }
     classifiers = {name: factories[name]() for name in args.models}
     reports = run_evaluation(args.dataset, classifiers, settings.output_dir)
     for report in reports:

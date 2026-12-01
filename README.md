@@ -11,9 +11,10 @@ Turns financial documents (SEC 10-K/10-Q filings, news, earnings call excerpts) 
 - **Structured output:** `with_structured_output` with a Pydantic schema, bounded scores, and automatic retries when validation fails.
 - **Grounding check:** `evidence_grounded` shows whether the quoted evidence actually appears in the retrieved context.
 - **Idempotent index:** chunk IDs are deterministic and the collection is rebuilt on every run, so repeated runs never duplicate data.
+- **Two LLM providers:** OpenAI or Google Gemini (which has a free tier), switched with one setting in `.env`.
 - **Low cost:** embeddings run locally, temperature is 0, and LLM answers are cached by model, prompt and context.
 - **Evaluation:** a labelled sentence set with accuracy, macro-F1 and a confusion matrix, plus a FinBERT baseline.
-- **Tests and CI:** 60 offline tests (no API key or network needed), ruff and GitHub Actions.
+- **Tests and CI:** 76 offline tests (no API key or network needed), ruff and GitHub Actions.
 
 ## Architecture
 
@@ -26,7 +27,7 @@ flowchart LR
     C --> D["Local embeddings<br/>sentence-transformers"]
     D --> E[("ChromaDB")]
     E -- "filter: ticker + source<br/>risk query + outlook query" --> F["Retrieved excerpts"]
-    F --> G["GPT-4o-mini<br/>structured output + cache + retries"]
+    F --> G["LLM: OpenAI or Gemini<br/>structured output + cache + retries"]
     G --> H["Grounding check<br/>label derived from score"]
     H --> I["Polars<br/>insights, summary,<br/>risk ranking, time series"]
     I --> J["CSV files"]
@@ -57,7 +58,14 @@ cp .env.example .env
 financial-rag run --tickers AAPL TSLA NVDA
 ```
 
-`requirements.txt` pins exact versions. To install the latest compatible versions instead, run `pip install -e ".[dev]"`. Add `OPENAI_API_KEY` to `.env`, and also `SEC_USER_AGENT` if you use the SEC source. `python -m financial_rag` works the same way as the `financial-rag` command.
+`requirements.txt` pins exact versions. To install the latest compatible versions instead, run `pip install -e ".[dev]"`. In `.env`, choose the LLM provider:
+
+| Provider | Settings in `.env` | Default model |
+| --- | --- | --- |
+| Google Gemini (free tier available) | `LLM_PROVIDER=google`, `GOOGLE_API_KEY=...` from [Google AI Studio](https://aistudio.google.com/apikey) | `gemini-3.5-flash-lite` |
+| OpenAI | `LLM_PROVIDER=openai`, `OPENAI_API_KEY=...` | `gpt-4o-mini` |
+
+Set `LLM_MODEL` to use another model. Add `SEC_USER_AGENT` if you use the SEC source. On a free tier, set `LLM_REQUESTS_PER_MINUTE` just below your limit (for example `4` when the limit is 5) so requests are spread out. If the quota runs out, the run stops early instead of retrying, and the next run continues from the cache. If a busy model times out, raise `LLM_TIMEOUT` (seconds, default 180). `python -m financial_rag` works the same way as the `financial-rag` command.
 
 ## Data sources
 
@@ -80,6 +88,18 @@ All files are written to `outputs/`, which is ignored by git.
 | `risk_ranking.csv` | Tickers ordered from the most negative document, with the key risk and its supporting quote. |
 | `timeseries.csv` | Weekly average sentiment per ticker. |
 
+## Example output
+
+Run on 1 December 2026 with `financial-rag run --source sec --tickers AAPL NVDA TSLA` and `gemini-3.5-flash-lite`, using the latest 10-K filing for each company (715 indexed chunks in total):
+
+| Ticker | 10-K filed | Sentiment | Key risk factor | Evidence grounded | Confidence |
+| --- | --- | --- | --- | --- | --- |
+| NVDA | 2026-02-25 | +0.6 (positive) | Shortage of infrastructure resources could impact future revenue | yes | 0.9 |
+| AAPL | 2026-11-03 | -0.2 (negative) | Uncertainty or decline in global or regional economic conditions | yes | 0.8 |
+| TSLA | 2026-01-29 | -0.2 (negative) | Unfavorable global market conditions and operational disruptions | yes | 0.8 |
+
+LLM output varies between models and runs, so treat these numbers as an illustration, not a signal.
+
 ## Evaluation
 
 ```bash
@@ -87,7 +107,16 @@ financial-rag eval
 financial-rag eval --models llm --dataset path/to/labelled.csv
 ```
 
-This command scores `eval/sentiment_eval.csv`, a balanced set of 45 hand-written sentences labelled negative, neutral or positive. It compares the LLM scorer (same thresholds as the pipeline) with the [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) baseline. It prints accuracy, macro-F1, per-class precision and recall, and a confusion matrix, and saves `eval_predictions.csv` and `eval_summary.csv`. Any CSV with `text` and `label` columns can be used, for example the Financial PhraseBank dataset. With only 45 sentences, the bundled set gives an indicative result, not a benchmark.
+This command scores `eval/sentiment_eval.csv`, a balanced set of 45 hand-written sentences labelled negative, neutral or positive. It compares the LLM scorer (same thresholds as the pipeline, 15 sentences per request so the whole set takes 3 requests) with the [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) baseline. It prints accuracy, macro-F1, per-class precision and recall, and a confusion matrix, and saves `eval_predictions.csv` and `eval_summary.csv`. Any CSV with `text` and `label` columns can be used, for example the Financial PhraseBank dataset. With only 45 sentences, the bundled set gives an indicative result, not a benchmark.
+
+Results on the bundled set (1 December 2026):
+
+| Model | Accuracy | Macro F1 | Errors |
+| --- | --- | --- | --- |
+| `gemini-3.5-flash-lite` | 0.978 | 0.978 | 1 of 45 (a neutral sentence scored as positive) |
+| ProsusAI/finbert | 0.933 | 0.934 | 3 of 45 (one per class) |
+
+The sentences were written to be fairly unambiguous, so both models score high. A harder benchmark such as Financial PhraseBank would separate them better.
 
 ## Testing
 
@@ -113,7 +142,8 @@ financial-rag-pipeline/
 │   ├── extract.py        # retrieval, structured extraction, grounding
 │   ├── cache.py          # JSON cache for LLM answers
 │   ├── analyze.py        # Polars aggregations
-│   └── evaluation.py     # metrics, LLM and FinBERT classifiers
+│   ├── evaluation.py     # metrics, LLM and FinBERT classifiers
+│   └── llm.py            # OpenAI or Gemini chat model
 ├── tests/
 ├── eval/sentiment_eval.csv
 ├── sample_data/

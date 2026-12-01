@@ -120,3 +120,21 @@ def test_prompt_exposes_expected_variables() -> None:
 def test_chain_requires_api_key(settings: Settings) -> None:
     with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
         build_extraction_chain(Settings(openai_api_key=None, output_dir=settings.output_dir))
+
+
+def test_quota_error_stops_the_run_without_more_llm_calls(
+    store, documents: list[Document], settings: Settings
+) -> None:
+    class QuotaChain(FakeChain):
+        def invoke(self, inputs):
+            self.calls.append(inputs)
+            raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
+
+    chain = QuotaChain()
+
+    result = InsightExtractor(store, chain, settings).extract_many(documents)
+
+    assert len(chain.calls) == 1
+    assert result.insights == []
+    assert len(result.failures) == len(documents)
+    assert result.failures[-1][1] == "skipped: quota exhausted"

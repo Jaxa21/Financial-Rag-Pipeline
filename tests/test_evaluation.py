@@ -6,7 +6,13 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from financial_rag.evaluation import evaluate_predictions, load_dataset, run_evaluation
+from financial_rag.evaluation import (
+    SentenceScores,
+    evaluate_predictions,
+    load_dataset,
+    make_batch_classifier,
+    run_evaluation,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET = ROOT / "eval" / "sentiment_eval.csv"
@@ -61,3 +67,46 @@ def test_run_evaluation_writes_predictions_and_summary(tmp_path: Path) -> None:
     assert reports[0].accuracy == pytest.approx(1 / 3, abs=1e-3)
     assert "baseline_pred" in pl.read_csv(tmp_path / "eval_predictions.csv").columns
     assert pl.read_csv(tmp_path / "eval_summary.csv")["model"].to_list() == ["baseline"]
+
+
+class ScoresChain:
+    def __init__(self, short_first: bool = False) -> None:
+        self.calls: list[dict] = []
+        self.short_first = short_first
+
+    def invoke(self, inputs: dict) -> SentenceScores:
+        self.calls.append(inputs)
+        count = inputs["count"]
+        if self.short_first and len(self.calls) == 1:
+            count -= 1
+        return SentenceScores(scores=[0.5, -0.5, 0.0][:1] * count)
+
+
+def test_batch_classifier_sends_several_sentences_per_request() -> None:
+    chain = ScoresChain()
+    classify = make_batch_classifier(chain, batch_size=15)
+
+    labels = classify([f"sentence {i}" for i in range(45)])
+
+    assert len(chain.calls) == 3
+    assert chain.calls[0]["sentences"].startswith("1. sentence 0\n2. sentence 1")
+    assert labels == ["positive"] * 45
+
+
+def test_batch_classifier_retries_when_a_score_is_missing() -> None:
+    chain = ScoresChain(short_first=True)
+
+    labels = make_batch_classifier(chain, batch_size=4)(["a", "b", "c"])
+
+    assert len(chain.calls) == 2
+    assert len(labels) == 3
+
+
+def test_batch_classifier_gives_up_after_repeated_mismatches() -> None:
+    class AlwaysShort(ScoresChain):
+        def invoke(self, inputs: dict) -> SentenceScores:
+            self.calls.append(inputs)
+            return SentenceScores(scores=[])
+
+    with pytest.raises(ValueError, match="did not return"):
+        make_batch_classifier(AlwaysShort(), batch_size=2, attempts=2)(["a", "b"])

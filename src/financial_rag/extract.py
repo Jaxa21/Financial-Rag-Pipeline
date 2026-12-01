@@ -14,6 +14,7 @@ from langchain_core.runnables import Runnable
 
 from financial_rag.cache import JsonCache, make_key
 from financial_rag.config import Settings
+from financial_rag.llm import RETRYABLE_OUTPUT_ERRORS, build_chat_model, is_quota_error
 from financial_rag.schema import DocumentAssessment, FinancialInsight
 
 logger = logging.getLogger(__name__)
@@ -50,19 +51,9 @@ class NoContextError(LookupError):
 
 
 def build_extraction_chain(settings: Settings) -> Runnable:
-    if not settings.openai_api_key:
-        raise RuntimeError("OPENAI_API_KEY is not set. Copy .env.example to .env and add your key.")
-    from langchain_openai import ChatOpenAI
-
-    llm = ChatOpenAI(
-        model=settings.llm_model,
-        temperature=settings.llm_temperature,
-        api_key=settings.openai_api_key,
-        timeout=settings.llm_timeout,
-        max_retries=2,
-    )
+    llm = build_chat_model(settings)
     chain = EXTRACTION_PROMPT | llm.with_structured_output(DocumentAssessment)
-    return chain.with_retry(stop_after_attempt=3)
+    return chain.with_retry(retry_if_exception_type=RETRYABLE_OUTPUT_ERRORS, stop_after_attempt=3)
 
 
 def retrieve_chunks(store: Chroma, ticker: str, source: str, k: int) -> list[Document]:
@@ -114,7 +105,9 @@ class InsightExtractor:
         self.cache = cache
 
     def _assess(self, inputs: dict[str, str]) -> DocumentAssessment:
-        key = make_key([self.settings.llm_model, PROMPT_FINGERPRINT, inputs])
+        key = make_key(
+            [self.settings.llm_provider, self.settings.llm_model, PROMPT_FINGERPRINT, inputs]
+        )
         if self.cache is not None:
             cached = self.cache.get(key)
             if cached is not None:
@@ -156,13 +149,23 @@ class InsightExtractor:
 
     def extract_many(self, documents: Iterable[Document]) -> ExtractionResult:
         result = ExtractionResult()
-        for document in documents:
+        pending = list(documents)
+        for position, document in enumerate(pending):
             label = f"{document.metadata['ticker']} / {document.metadata['source']}"
             try:
                 insight = self.extract(document)
             except Exception as error:
                 logger.error("Extraction failed for %s: %s", label, error)
                 result.failures.append((document, str(error)))
+                if is_quota_error(error):
+                    skipped = pending[position + 1 :]
+                    logger.error(
+                        "LLM quota exhausted, skipping %d remaining documents. Results so far "
+                        "are cached, so the next run continues from here.",
+                        len(skipped),
+                    )
+                    result.failures.extend((doc, "skipped: quota exhausted") for doc in skipped)
+                    break
                 continue
             logger.info(
                 "%s -> sentiment %+.2f (%s), risk: %s",

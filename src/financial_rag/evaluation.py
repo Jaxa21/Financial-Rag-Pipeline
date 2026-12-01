@@ -4,12 +4,15 @@ import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
 
 import polars as pl
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field
 
 from financial_rag.config import Settings
+from financial_rag.llm import RETRYABLE_OUTPUT_ERRORS, build_chat_model
 from financial_rag.schema import SENTIMENT_LABELS, label_from_score
 
 logger = logging.getLogger(__name__)
@@ -20,19 +23,44 @@ SENTENCE_PROMPT = ChatPromptTemplate.from_messages(
     [
         (
             "system",
-            "You are a buy-side equity analyst. Rate how an investor in the company described "
-            "would read the sentence, from -1 (clearly negative) to 1 (clearly positive). "
-            "Use values near 0 for neutral or purely factual statements.",
+            "You are a buy-side equity analyst. For each numbered sentence, rate how an investor "
+            "in the company described would read it, from -1 (clearly negative) to 1 (clearly "
+            "positive). Use values near 0 for neutral or purely factual statements. Judge every "
+            "sentence on its own and return exactly one score per sentence, in the same order.",
         ),
-        ("human", "{text}"),
+        ("human", "{count} sentences:\n{sentences}"),
     ]
 )
+DEFAULT_BATCH_SIZE = 15
 
 
-class SentenceSentiment(BaseModel):
-    sentiment_score: float = Field(
-        ge=-1.0, le=1.0, description="Investor sentiment of the sentence, from -1 to 1."
+class SentenceScores(BaseModel):
+    scores: list[Annotated[float, Field(ge=-1.0, le=1.0)]] = Field(
+        description="One investor sentiment score per sentence, in input order, from -1 to 1."
     )
+
+
+def make_batch_classifier(chain: Runnable, batch_size: int, attempts: int = 3) -> Classifier:
+    def score_batch(batch: Sequence[str]) -> list[float]:
+        inputs = {
+            "count": len(batch),
+            "sentences": "\n".join(f"{index}. {text}" for index, text in enumerate(batch, 1)),
+        }
+        for _ in range(attempts):
+            result = chain.invoke(inputs)
+            if len(result.scores) == len(batch):
+                return result.scores
+            logger.warning("Expected %d scores, got %d, retrying", len(batch), len(result.scores))
+        raise ValueError(f"Model did not return {len(batch)} scores after {attempts} attempts")
+
+    def classify(texts: Sequence[str]) -> list[str]:
+        labels: list[str] = []
+        for start in range(0, len(texts), batch_size):
+            batch = texts[start : start + batch_size]
+            labels.extend(label_from_score(score) for score in score_batch(batch))
+        return labels
+
+    return classify
 
 
 @dataclass(frozen=True)
@@ -56,27 +84,12 @@ def load_dataset(path: Path) -> pl.DataFrame:
     return df
 
 
-def build_llm_classifier(settings: Settings) -> Classifier:
-    if not settings.openai_api_key:
-        raise RuntimeError("OPENAI_API_KEY is not set. Copy .env.example to .env and add your key.")
-    from langchain_openai import ChatOpenAI
-
-    llm = ChatOpenAI(
-        model=settings.llm_model,
-        temperature=settings.llm_temperature,
-        api_key=settings.openai_api_key,
-        timeout=settings.llm_timeout,
-        max_retries=2,
+def build_llm_classifier(settings: Settings, batch_size: int = DEFAULT_BATCH_SIZE) -> Classifier:
+    llm = build_chat_model(settings)
+    chain = (SENTENCE_PROMPT | llm.with_structured_output(SentenceScores)).with_retry(
+        retry_if_exception_type=RETRYABLE_OUTPUT_ERRORS, stop_after_attempt=3
     )
-    chain = (SENTENCE_PROMPT | llm.with_structured_output(SentenceSentiment)).with_retry(
-        stop_after_attempt=3
-    )
-
-    def classify(texts: Sequence[str]) -> list[str]:
-        results = chain.batch([{"text": text} for text in texts], config={"max_concurrency": 8})
-        return [label_from_score(result.sentiment_score) for result in results]
-
-    return classify
+    return make_batch_classifier(chain, batch_size)
 
 
 def build_finbert_classifier(model_name: str = "ProsusAI/finbert") -> Classifier:
