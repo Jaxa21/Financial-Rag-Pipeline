@@ -2,19 +2,8 @@
 
 ![CI](https://github.com/Jaxa21/Financial-Rag-Pipeline/actions/workflows/ci.yml/badge.svg)
 
-Turns financial documents (SEC 10-K/10-Q filings, news, earnings call excerpts) into structured, verifiable sentiment and risk data. Each document is indexed in a local vector database, the most relevant passages are retrieved, and an LLM returns a strict Pydantic object. The LLM must also quote the sentence its answer is based on, and the pipeline checks that the quote really appears in the source text. The results are aggregated with Polars into per-company summaries, a risk ranking and a sentiment time series.
+Turns SEC 10-K/10-Q filings, news, earnings call excerpts into structured, sentiment and risk data. Each document is indexed in a local vector database, the most relevant passages are retrieved, and an LLM returns a strict Pydantic object. The LLM must also quote the sentence its answer is based on, and the pipeline checks that the quote really appears in the source text. The results are aggregated with Polars into per-company summaries, a risk ranking and a sentiment time series.
 
-## Highlights
-
-- **Three data sources:** local text files, free yfinance headlines, and full SEC EDGAR filings. For filings, the Risk Factors and MD&A sections are extracted automatically.
-- **Retrieval scoped to one document at a time:** results are filtered by ticker and source, and the pipeline never falls back to another company's text.
-- **Structured output:** `with_structured_output` with a Pydantic schema, bounded scores, and automatic retries when validation fails.
-- **Grounding check:** `evidence_grounded` shows whether the quoted evidence actually appears in the retrieved context.
-- **Idempotent index:** chunk IDs are deterministic and the collection is rebuilt on every run, so repeated runs never duplicate data.
-- **Two LLM providers:** OpenAI or Google Gemini (which has a free tier), switched with one setting in `.env`.
-- **Low cost:** embeddings run locally, temperature is 0, and LLM answers are cached by model, prompt and context.
-- **Evaluation:** a labelled sentence set with accuracy, macro-F1 and a confusion matrix, plus a FinBERT baseline.
-- **Tests and CI:** 76 offline tests (no API key or network needed), ruff and GitHub Actions.
 
 ## Architecture
 
@@ -37,13 +26,13 @@ flowchart LR
 
 | Decision | Why |
 | --- | --- |
-| One extraction per document | Every row has a date and a source, so averages, rankings and time series are meaningful. |
+| One extraction per document | Every row has a date and a source, so averages, rankings and time series are useful. |
 | Ticker, source and date come from metadata | The LLM cannot mislabel which company or document a result belongs to. |
 | No cross-company fallback | If nothing is indexed for a ticker, the pipeline reports it instead of scoring unrelated text. |
-| Label derived from score | `sentiment_label` is computed from `sentiment_score` (neutral band ±0.15), so the two can never disagree. |
-| Evidence quote + grounding check | A cheap, deterministic way to spot hallucinated reasoning without a second LLM call. |
-| Retrieval on full filings | A 10-K Risk Factors section can exceed 100k characters. Two queries (risks, outlook) select the passages worth paying for. Short news items fit into a few chunks and are retrieved whole, which is expected. |
-| Local embeddings, paid LLM only for extraction | The expensive model is used only where quality matters. Cached answers make reruns free. |
+| Label derived from score | `sentiment_label` is computed from `sentiment_score` (neutral band ±0.15), so they cant get opposite answer. |
+| Evidence quote and grounding check | A cheap, deterministic way to spot hallucinated reasoning without a second LLM call. |
+| Retrieval on full filings | A 10-K Risk Factors section can exceed 100k characters. Two queries risks, outlook select the passages worth paying for. Short news items fit into a few chunks and are retrieved whole, which is expected. |
+
 
 ## Quickstart
 
@@ -60,12 +49,7 @@ financial-rag run --tickers AAPL TSLA NVDA
 
 `requirements.txt` pins exact versions. To install the latest compatible versions instead, run `pip install -e ".[dev]"`. In `.env`, choose the LLM provider:
 
-| Provider | Settings in `.env` | Default model |
-| --- | --- | --- |
-| Google Gemini (free tier available) | `LLM_PROVIDER=google`, `GOOGLE_API_KEY=...` from [Google AI Studio](https://aistudio.google.com/apikey) | `gemini-3.5-flash-lite` |
-| OpenAI | `LLM_PROVIDER=openai`, `OPENAI_API_KEY=...` | `gpt-4o-mini` |
-
-Set `LLM_MODEL` to use another model. Add `SEC_USER_AGENT` if you use the SEC source. On a free tier, set `LLM_REQUESTS_PER_MINUTE` just below your limit (for example `4` when the limit is 5) so requests are spread out. If the quota runs out, the run stops early instead of retrying, and the next run continues from the cache. If a busy model times out, raise `LLM_TIMEOUT` (seconds, default 180). `python -m financial_rag` works the same way as the `financial-rag` command.
+Set `LLM_MODEL` to use another model. Add `SEC_USER_AGENT` if you use the SEC source. On a free tier, set `LLM_REQUESTS_PER_MINUTE` just below your limit so requests are spread out. If the quota runs out, the run stops early instead of retrying, and the next run continues from the cache. If a busy model times out, raise `LLM_TIMEOUT` (seconds, default 180). `python -m financial_rag` works the same way as the `financial-rag` command.
 
 ## Data sources
 
@@ -79,7 +63,7 @@ Use `--no-cache` to force fresh LLM calls and `-v` for debug logging.
 
 ## Outputs
 
-All files are written to `outputs/`, which is ignored by git.
+All files are written to `outputs/`.
 
 | File | Content |
 | --- | --- |
@@ -107,7 +91,7 @@ financial-rag eval
 financial-rag eval --models llm --dataset path/to/labelled.csv
 ```
 
-This command scores `eval/sentiment_eval.csv`, a balanced set of 45 hand-written sentences labelled negative, neutral or positive. It compares the LLM scorer (same thresholds as the pipeline, 15 sentences per request so the whole set takes 3 requests) with the [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) baseline. It prints accuracy, macro-F1, per-class precision and recall, and a confusion matrix, and saves `eval_predictions.csv` and `eval_summary.csv`. Any CSV with `text` and `label` columns can be used, for example the Financial PhraseBank dataset. With only 45 sentences, the bundled set gives an indicative result, not a benchmark.
+This command scores `eval/sentiment_eval.csv`, a balanced set of 45 hand-written sentences labelled negative, neutral or positive. It compares the LLM scorer (same thresholds as the pipeline, 15 sentences per request so the whole set takes 3 requests) with the [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) baseline. It prints accuracy, macro-F1, per-class precision and recall, and a confusion matrix. Any CSV with `text` and `label` columns can be used.
 
 Results on the bundled set (1 December 2026):
 
@@ -154,9 +138,8 @@ financial-rag-pipeline/
 
 ## Limitations
 
-- The files in `sample_data/` and `eval/` are synthetic and were written for demonstration. They are not real transcripts or articles.
 - SEC section extraction uses regular expressions. If a filing has an unusual layout, the pipeline falls back to the first part of the document.
-- `confidence` is the model's own estimate and is not calibrated.
+- `confidence` is the model's own estimate and is currently not calibrated.
 - yfinance provides headlines and short summaries, not full articles.
 
 ## Roadmap
