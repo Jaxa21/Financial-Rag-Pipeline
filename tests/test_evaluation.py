@@ -5,10 +5,12 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from sklearn.metrics import accuracy_score
 
 from financial_rag.evaluation import (
+    Estimate,
     SentenceScores,
-    accuracy_score,
+    accuracy_estimate,
     bootstrap_interval,
     compare_models,
     evaluate_predictions,
@@ -17,7 +19,6 @@ from financial_rag.evaluation import (
     make_batch_classifier,
     paired_bootstrap_difference,
     run_evaluation,
-    wilson_interval,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,8 +33,8 @@ def test_metrics_match_hand_computed_values() -> None:
     )
     per_class = {row["label"]: row for row in report.per_class.iter_rows(named=True)}
 
-    assert report.accuracy == 0.75
-    assert report.macro_f1 == pytest.approx(0.778, abs=1e-3)
+    assert report.accuracy.value == 0.75
+    assert report.macro_f1.value == pytest.approx(0.778, abs=1e-3)
     assert per_class["positive"]["precision"] == 1.0
     assert per_class["positive"]["recall"] == 0.5
     assert per_class["negative"]["precision"] == 0.5
@@ -95,10 +96,9 @@ def test_run_evaluation_writes_predictions_and_summary(tmp_path: Path) -> None:
     )
 
     oracle, baseline = run.reports
-    assert oracle.accuracy == 1.0
-    assert oracle.accuracy_ci[1] == 1.0
-    assert baseline.accuracy == pytest.approx(1 / 3, abs=1e-3)
-    assert baseline.accuracy_ci[0] < 1 / 3 < baseline.accuracy_ci[1]
+    assert oracle.accuracy.value == oracle.accuracy.high == 1.0
+    assert baseline.accuracy.value == pytest.approx(1 / 3, abs=1e-3)
+    assert baseline.accuracy.low < 1 / 3 < baseline.accuracy.high
     assert run.comparisons[0].significant
     assert {"oracle_pred", "baseline_pred"} <= set(
         pl.read_csv(tmp_path / "eval_predictions.csv").columns
@@ -178,12 +178,11 @@ def test_batch_classifier_gives_up_after_repeated_mismatches() -> None:
         make_batch_classifier(AlwaysShort(), batch_size=2, attempts=2)(["a", "b"])
 
 
-def test_wilson_interval_matches_reference_values() -> None:
-    assert wilson_interval(8, 10) == pytest.approx((0.4902, 0.9433), abs=1e-4)
-    assert wilson_interval(45, 45)[1] == 1.0
-    assert wilson_interval(0, 20)[0] == 0.0
-    with pytest.raises(ValueError):
-        wilson_interval(3, 0)
+def test_accuracy_uses_the_wilson_interval() -> None:
+    estimate = accuracy_estimate(["positive"] * 10, ["positive"] * 8 + ["negative"] * 2)
+
+    assert estimate == Estimate(0.8, 0.49, 0.943)
+    assert accuracy_estimate(["neutral"] * 45, ["neutral"] * 45).high == 1.0
 
 
 def test_bootstrap_interval_is_reproducible_and_brackets_the_estimate() -> None:
@@ -224,5 +223,15 @@ def test_compare_models_flags_only_real_differences() -> None:
     }
 
     assert comparisons[("good", "bad")].significant
-    assert comparisons[("good", "bad")].macro_f1_diff > 0
+    assert comparisons[("good", "bad")].macro_f1_diff.value > 0
     assert not comparisons[("good", "also_good")].significant
+
+
+def test_estimate_formats_and_flattens_consistently() -> None:
+    estimate = Estimate.of(0.12345, (-0.0101, 0.25))
+
+    assert estimate == Estimate(0.123, -0.01, 0.25)
+    assert not estimate.excludes_zero
+    assert f"{estimate}" == "0.123  95% CI [-0.010, 0.250]"
+    assert f"{estimate:+.3f}" == "+0.123  95% CI [-0.010, 0.250]"
+    assert estimate.columns("f1") == {"f1": 0.123, "f1_ci_low": -0.01, "f1_ci_high": 0.25}

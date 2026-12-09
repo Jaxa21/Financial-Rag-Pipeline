@@ -2,13 +2,19 @@ from __future__ import annotations
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
+from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.rate_limiters import InMemoryRateLimiter
-from pydantic import ValidationError
+from langchain_core.runnables import Runnable
+from pydantic import BaseModel, ValidationError
 
 from financial_rag.config import PROVIDERS, Settings
 
 RETRYABLE_OUTPUT_ERRORS = (ValidationError, OutputParserException)
 QUOTA_MARKERS = ("RESOURCE_EXHAUSTED", "insufficient_quota", "quota")
+MISSING_KEY_HINTS = {
+    "openai": "OPENAI_API_KEY is not set. Copy .env.example to .env and add your key.",
+    "google": "GOOGLE_API_KEY is not set. Create a key in Google AI Studio and add it to .env.",
+}
 
 
 def build_rate_limiter(requests_per_minute: float | None) -> InMemoryRateLimiter | None:
@@ -30,37 +36,34 @@ def is_quota_error(error: BaseException) -> bool:
 
 
 def build_chat_model(settings: Settings) -> BaseChatModel:
-    rate_limiter = build_rate_limiter(settings.llm_requests_per_minute)
-    if settings.llm_provider == "openai":
-        if not settings.openai_api_key:
-            raise RuntimeError(
-                "OPENAI_API_KEY is not set. Copy .env.example to .env and add your key."
-            )
+    provider = settings.llm_provider
+    if provider not in PROVIDERS:
+        raise ValueError(
+            f"Unknown LLM_PROVIDER {provider!r}, expected one of: {', '.join(PROVIDERS)}"
+        )
+    api_key = settings.openai_api_key if provider == "openai" else settings.google_api_key
+    if not api_key:
+        raise RuntimeError(MISSING_KEY_HINTS[provider])
+    common = {
+        "model": settings.llm_model,
+        "temperature": settings.llm_temperature,
+        "timeout": settings.llm_timeout,
+        "max_retries": 2,
+        "rate_limiter": build_rate_limiter(settings.llm_requests_per_minute),
+    }
+    if provider == "openai":
         from langchain_openai import ChatOpenAI
 
-        return ChatOpenAI(
-            model=settings.llm_model,
-            temperature=settings.llm_temperature,
-            api_key=settings.openai_api_key,
-            timeout=settings.llm_timeout,
-            max_retries=2,
-            rate_limiter=rate_limiter,
-        )
-    if settings.llm_provider == "google":
-        if not settings.google_api_key:
-            raise RuntimeError(
-                "GOOGLE_API_KEY is not set. Create a key in Google AI Studio and add it to .env."
-            )
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        return ChatOpenAI(api_key=api_key, **common)
+    from langchain_google_genai import ChatGoogleGenerativeAI
 
-        return ChatGoogleGenerativeAI(
-            model=settings.llm_model,
-            temperature=settings.llm_temperature,
-            google_api_key=settings.google_api_key,
-            timeout=settings.llm_timeout,
-            max_retries=2,
-            rate_limiter=rate_limiter,
-        )
-    raise ValueError(
-        f"Unknown LLM_PROVIDER {settings.llm_provider!r}, expected one of: {', '.join(PROVIDERS)}"
+    return ChatGoogleGenerativeAI(google_api_key=api_key, **common)
+
+
+def build_structured_chain(
+    settings: Settings, prompt: ChatPromptTemplate, schema: type[BaseModel]
+) -> Runnable:
+    llm = build_chat_model(settings)
+    return (prompt | llm.with_structured_output(schema)).with_retry(
+        retry_if_exception_type=RETRYABLE_OUTPUT_ERRORS, stop_after_attempt=3
     )

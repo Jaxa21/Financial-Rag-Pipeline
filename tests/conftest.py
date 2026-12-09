@@ -52,6 +52,16 @@ class FakeChain:
         )
 
 
+class FailingChain(FakeChain):
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self.error = error
+
+    def invoke(self, inputs: dict[str, Any]) -> DocumentAssessment:
+        self.calls.append(inputs)
+        raise self.error
+
+
 def make_insight(
     ticker: str,
     score: float,

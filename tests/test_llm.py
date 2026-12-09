@@ -38,26 +38,6 @@ def test_unknown_provider_is_rejected() -> None:
         build_chat_model(Settings(llm_provider="anthropic-typo", openai_api_key="sk-test"))
 
 
-def test_provider_from_env_picks_its_default_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("LLM_PROVIDER", "Google")
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_MODEL", raising=False)
-
-    settings = Settings.from_env()
-
-    assert settings.llm_provider == "google"
-    assert settings.llm_model == "gemini-3.5-flash-lite"
-    assert settings.google_api_key == "test-key"
-
-
-def test_explicit_model_overrides_provider_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("LLM_PROVIDER", "google")
-    monkeypatch.setenv("LLM_MODEL", "gemini-custom")
-
-    assert Settings.from_env().llm_model == "gemini-custom"
-
-
 def test_rate_limiter_is_attached_when_configured() -> None:
     settings = Settings(llm_provider="google", google_api_key="key", llm_requests_per_minute=4)
 

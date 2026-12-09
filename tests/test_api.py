@@ -8,20 +8,10 @@ from langchain_core.embeddings import Embeddings
 
 from financial_rag.api import create_app
 from financial_rag.config import Settings
-from tests.conftest import SAMPLE_DATA, FakeChain
+from tests.conftest import SAMPLE_DATA, FailingChain, FakeChain
 
 FILING = (SAMPLE_DATA / "NVDA_2026-08-26_earnings_call.txt").read_text(encoding="utf-8")
 NEWS = (SAMPLE_DATA / "TSLA_2026-07-24_news.txt").read_text(encoding="utf-8")
-
-
-class FailingChain(FakeChain):
-    def __init__(self, error: Exception) -> None:
-        super().__init__()
-        self.error = error
-
-    def invoke(self, inputs: dict) -> None:
-        self.calls.append(inputs)
-        raise self.error
 
 
 @pytest.fixture

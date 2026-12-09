@@ -14,7 +14,7 @@ from langchain_core.runnables import Runnable
 
 from financial_rag.cache import JsonCache, make_key
 from financial_rag.config import Settings
-from financial_rag.llm import RETRYABLE_OUTPUT_ERRORS, build_chat_model, is_quota_error
+from financial_rag.llm import build_structured_chain, is_quota_error
 from financial_rag.schema import DocumentAssessment, FinancialInsight
 
 logger = logging.getLogger(__name__)
@@ -51,9 +51,7 @@ class NoContextError(LookupError):
 
 
 def build_extraction_chain(settings: Settings) -> Runnable:
-    llm = build_chat_model(settings)
-    chain = EXTRACTION_PROMPT | llm.with_structured_output(DocumentAssessment)
-    return chain.with_retry(retry_if_exception_type=RETRYABLE_OUTPUT_ERRORS, stop_after_attempt=3)
+    return build_structured_chain(settings, EXTRACTION_PROMPT, DocumentAssessment)
 
 
 def retrieve_chunks(store: Chroma, ticker: str, source: str, k: int) -> list[Document]:
@@ -122,12 +120,13 @@ class InsightExtractor:
     def extract(self, document: Document) -> FinancialInsight:
         metadata = document.metadata
         ticker, source = metadata["ticker"], metadata["source"]
+        doc_type = metadata.get("doc_type") or "unknown"
         published = metadata.get("published") or ""
         chunks = retrieve_chunks(self.store, ticker, source, self.settings.retrieval_k)
         assessment = self._assess(
             {
                 "ticker": ticker,
-                "doc_type": metadata.get("doc_type") or "unknown",
+                "doc_type": doc_type,
                 "published": published or "unknown",
                 "context": format_context(chunks),
             }
@@ -135,7 +134,7 @@ class InsightExtractor:
         return FinancialInsight(
             ticker=ticker,
             source=source,
-            doc_type=metadata.get("doc_type") or "unknown",
+            doc_type=doc_type,
             published=date.fromisoformat(published) if published else None,
             company_name=assessment.company_name,
             sentiment_score=assessment.sentiment_score,

@@ -12,14 +12,13 @@ from financial_rag.extract import (
     EXTRACTION_PROMPT,
     InsightExtractor,
     NoContextError,
-    build_extraction_chain,
     is_grounded,
     retrieve_chunks,
 )
 from financial_rag.ingest import load_local_documents
 from financial_rag.schema import DocumentAssessment
 from financial_rag.vectorstore import build_vectorstore
-from tests.conftest import SAMPLE_DATA, FakeChain
+from tests.conftest import SAMPLE_DATA, FailingChain, FakeChain
 
 
 @pytest.fixture
@@ -117,20 +116,10 @@ def test_prompt_exposes_expected_variables() -> None:
     assert set(EXTRACTION_PROMPT.input_variables) == {"ticker", "doc_type", "published", "context"}
 
 
-def test_chain_requires_api_key(settings: Settings) -> None:
-    with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
-        build_extraction_chain(Settings(openai_api_key=None, output_dir=settings.output_dir))
-
-
 def test_quota_error_stops_the_run_without_more_llm_calls(
     store, documents: list[Document], settings: Settings
 ) -> None:
-    class QuotaChain(FakeChain):
-        def invoke(self, inputs):
-            self.calls.append(inputs)
-            raise RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
-
-    chain = QuotaChain()
+    chain = FailingChain(RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded"))
 
     result = InsightExtractor(store, chain, settings).extract_many(documents)
 

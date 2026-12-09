@@ -1,160 +1,110 @@
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import dataclass, field
+from datetime import date
 
 import pytest
-import requests
 
-from financial_rag.sec import (
-    SUBMISSIONS_URL,
-    TICKERS_URL,
-    SecClient,
-    extract_sections,
-    fetch_sec_filings,
-    html_to_text,
+from financial_rag.sec import combine_sections, fetch_sec_filings
+
+USER_AGENT = "Test User test@example.com"
+
+
+@dataclass
+class FakeReport:
+    items: dict[str, str]
+
+    def get(self, item: str) -> str | None:
+        return self.items.get(item)
+
+
+@dataclass
+class FakeFiling:
+    form: str
+    filing_date: str
+    items: dict[str, str]
+    filing_url: str = "https://www.sec.gov/Archives/edgar/data/1/0001/doc.htm"
+
+    def obj(self) -> FakeReport:
+        return FakeReport(self.items)
+
+
+@dataclass
+class FakeFilings:
+    filings: list[FakeFiling]
+
+    def head(self, n: int) -> list[FakeFiling]:
+        return self.filings[:n]
+
+
+@dataclass
+class FakeCompany:
+    filings: list[FakeFiling]
+    requests: list[dict] = field(default_factory=list)
+
+    def get_filings(self, **kwargs: object) -> FakeFilings:
+        self.requests.append(kwargs)
+        return FakeFilings(self.filings)
+
+
+ANNUAL = FakeFiling(
+    form="10-K",
+    filing_date="2026-11-03",
+    items={"Item 1A": "  Supply chain risk.  ", "Item 7": "Revenue grew.", "Item 8": "Tables."},
 )
 
-ANNUAL_REPORT = (
-    "Table of Contents\n"
-    "Item 1A. Risk Factors 10\n"
-    "Item 1B. Unresolved Staff Comments 20\n"
-    "Item 7. Management's Discussion and Analysis 30\n"
-    "Item 7A. Quantitative and Qualitative Disclosures About Market Risk 40\n"
-    "Item 8. Financial Statements 50\n"
-    "Item 1. Business\n"
-    "We design consumer devices. See Item 1A. Risk Factors for details.\n"
-    "ITEM 1A.\nRISK FACTORS\n" + "Supply chain concentration is a material risk. " * 40 + "\n"
-    "Item 1B. Unresolved Staff Comments\nNone.\n"
-    "Item 7. Management’s Discussion and Analysis of Financial Condition\n"
-    + "Revenue grew on services demand. "
-    * 40
-    + "\nItem 7A. Quantitative and Qualitative Disclosures About Market Risk\nRates.\n"
-    "Item 8. Financial Statements\nBalance sheet.\n"
-)
-FILING_URL = "https://www.sec.gov/Archives/edgar/data/320193/000032019325000003/aapl-20250927.htm"
 
+def test_sections_are_labelled_and_other_items_ignored() -> None:
+    text = combine_sections(FakeReport(ANNUAL.items), "10-K", max_chars=1_000)
 
-class FakeResponse:
-    def __init__(self, payload: Any, status: int = 200) -> None:
-        self.payload = payload
-        self.status = status
-
-    def raise_for_status(self) -> None:
-        if self.status >= 400:
-            raise requests.HTTPError(f"status {self.status}")
-
-    def json(self) -> Any:
-        return self.payload
-
-    @property
-    def text(self) -> str:
-        return self.payload
-
-
-class FakeSession:
-    def __init__(self, routes: dict[str, Any]) -> None:
-        self.routes = routes
-        self.headers: dict[str, str] = {}
-        self.requested: list[str] = []
-
-    def get(self, url: str, timeout: float) -> FakeResponse:
-        self.requested.append(url)
-        if url not in self.routes:
-            return FakeResponse(None, status=404)
-        return FakeResponse(self.routes[url])
-
-
-def make_client(routes: dict[str, Any]) -> SecClient:
-    return SecClient("Test User test@example.com", session=FakeSession(routes), min_interval=0)
-
-
-def test_client_requires_contact_email() -> None:
-    with pytest.raises(ValueError, match="SEC_USER_AGENT"):
-        SecClient("anonymous")
-
-
-def test_html_to_text_drops_scripts_and_hidden_xbrl() -> None:
-    html = (
-        "<html><body><div style='display:none'><ix:header>HIDDEN FACTS</ix:header></div>"
-        "<script>var x = 1;</script><p>Net&nbsp;sales   grew</p><p>Margins held</p></body></html>"
+    assert text == (
+        "Risk Factors\n\nSupply chain risk.\n\n"
+        "Management's Discussion and Analysis\n\nRevenue grew."
     )
 
-    assert html_to_text(html) == "Net sales grew\nMargins held"
+
+def test_quarterly_reports_use_part_qualified_items() -> None:
+    report = FakeReport({"Part I, Item 2": "Margins improved.", "Part II, Item 1A": "No change."})
+
+    text = combine_sections(report, "10-Q", max_chars=1_000)
+
+    assert text.startswith("Management's Discussion and Analysis\n\nMargins improved.")
+    assert text.endswith("Risk Factors\n\nNo change.")
 
 
-def test_sections_skip_table_of_contents_and_cross_references() -> None:
-    text = extract_sections(ANNUAL_REPORT, "10-K", max_chars=100_000)
+def test_character_budget_is_split_between_sections() -> None:
+    report = FakeReport({"Item 1A": "x" * 500, "Item 7": "z" * 500})
 
-    assert text.startswith("Risk Factors\n\nITEM 1A.")
-    assert "Supply chain concentration is a material risk." in text
-    assert "Revenue grew on services demand." in text
-    assert "We design consumer devices" not in text
-    assert "Unresolved" not in text
-    assert "Balance sheet" not in text
+    text = combine_sections(report, "10-K", max_chars=200)
+
+    assert text.count("x") == 100
+    assert text.count("z") == 100
 
 
-def test_sections_respect_character_budget() -> None:
-    text = extract_sections(ANNUAL_REPORT, "10-K", max_chars=400)
+def test_filings_become_documents_with_metadata() -> None:
+    company = FakeCompany([ANNUAL, FakeFiling("10-K", "2025-10-31", {"Item 1A": "Older."})])
 
-    risk, mda = text.split("\n\nManagement's Discussion and Analysis\n\n")
-    assert len(risk) <= len("Risk Factors\n\n") + 200
-    assert len(mda) <= 200
-
-
-def test_unknown_layout_falls_back_to_truncated_text() -> None:
-    assert extract_sections("plain text " * 10, "10-K", max_chars=20) == "plain text plain tex"
-
-
-def test_fetch_sec_filings_downloads_latest_annual_report() -> None:
-    routes = {
-        TICKERS_URL: {"0": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."}},
-        SUBMISSIONS_URL.format(cik=320193): {
-            "filings": {
-                "recent": {
-                    "form": ["8-K", "10-Q", "10-K", "10-K"],
-                    "filingDate": ["2026-10-31", "2026-08-01", "2025-10-31", "2024-11-01"],
-                    "accessionNumber": [
-                        "0000320193-26-000001",
-                        "0000320193-26-000002",
-                        "0000320193-25-000003",
-                        "0000320193-24-000004",
-                    ],
-                    "primaryDocument": ["a.htm", "b.htm", "aapl-20250927.htm", "c.htm"],
-                }
-            }
-        },
-        FILING_URL: "<html><body>"
-        + "".join(f"<p>{line}</p>" for line in ANNUAL_REPORT.splitlines())
-        + "</body></html>",
-    }
-    client = make_client(routes)
-
-    documents = fetch_sec_filings(["AAPL", "ZZZZ"], None, forms=["10-K"], client=client)
+    documents = fetch_sec_filings(["AAPL"], USER_AGENT, company_factory=lambda ticker: company)
 
     assert len(documents) == 1
     assert documents[0].metadata == {
         "ticker": "AAPL",
-        "source": FILING_URL,
+        "source": ANNUAL.filing_url,
         "doc_type": "10-K",
-        "published": "2025-10-31",
+        "published": date(2026, 11, 3).isoformat(),
     }
-    assert "Supply chain concentration" in documents[0].page_content
-    assert client.session.headers["User-Agent"] == "Test User test@example.com"
+    assert company.requests == [{"form": ["10-K"], "amendments": False}]
 
 
-def test_fetch_sec_filings_skips_failed_downloads() -> None:
-    routes = {
-        TICKERS_URL: {"0": {"cik_str": 1, "ticker": "TEST", "title": "Test"}},
-        SUBMISSIONS_URL.format(cik=1): {
-            "filings": {
-                "recent": {
-                    "form": ["10-K"],
-                    "filingDate": ["2026-02-01"],
-                    "accessionNumber": ["0000000001-26-000001"],
-                    "primaryDocument": ["missing.htm"],
-                }
-            }
-        },
-    }
+def test_failing_tickers_and_empty_filings_are_skipped() -> None:
+    def factory(ticker: str) -> FakeCompany:
+        if ticker == "ZZZZ":
+            raise ValueError("unknown ticker")
+        return FakeCompany([FakeFiling("10-K", "2026-02-01", {"Item 8": "Tables only."})])
 
-    assert fetch_sec_filings(["TEST"], None, client=make_client(routes)) == []
+    assert fetch_sec_filings(["ZZZZ", "TEST"], USER_AGENT, company_factory=factory) == []
+
+
+def test_contact_email_is_required() -> None:
+    with pytest.raises(ValueError, match="SEC_USER_AGENT"):
+        fetch_sec_filings(["AAPL"], "anonymous", company_factory=lambda ticker: None)

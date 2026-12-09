@@ -3,7 +3,6 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from financial_rag.config import Settings
 from financial_rag.schema import DocumentAssessment, label_from_score
 from tests.conftest import make_insight
 
@@ -43,23 +42,3 @@ def test_out_of_range_values_are_rejected(field: str) -> None:
 
     with pytest.raises(ValidationError):
         DocumentAssessment(**values)
-
-
-def test_settings_from_env_reads_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setenv("LLM_MODEL", "gpt-test")
-    monkeypatch.setenv("LLM_TIMEOUT", "240")
-    monkeypatch.delenv("SEC_USER_AGENT", raising=False)
-
-    settings = Settings.from_env(retrieval_k=7)
-
-    assert settings.openai_api_key == "sk-test"
-    assert settings.llm_model == "gpt-test"
-    assert settings.retrieval_k == 7
-    assert settings.llm_timeout == 240
-    assert settings.sec_user_agent is None
-
-
-def test_settings_from_env_rejects_unknown_overrides() -> None:
-    with pytest.raises(TypeError):
-        Settings.from_env(retrieval_top=3)

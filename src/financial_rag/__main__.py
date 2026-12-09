@@ -1,3 +1,3 @@
-from financial_rag.cli import main
+from financial_rag.cli import app
 
-raise SystemExit(main())
+app(prog_name="financial-rag")

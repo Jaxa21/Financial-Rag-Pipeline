@@ -4,8 +4,9 @@ import os
 from dataclasses import dataclass, fields
 from pathlib import Path
 
-PROVIDERS = ("openai", "google")
 DEFAULT_MODELS = {"openai": "gpt-4o-mini", "google": "gemini-3.5-flash-lite"}
+PROVIDERS = tuple(DEFAULT_MODELS)
+NUMERIC_ENV = {"LLM_TIMEOUT": "llm_timeout", "LLM_REQUESTS_PER_MINUTE": "llm_requests_per_minute"}
 
 
 @dataclass(frozen=True)
@@ -47,10 +48,9 @@ class Settings:
             "embedding_model": os.getenv("EMBEDDING_MODEL") or cls.embedding_model,
             "sec_user_agent": os.getenv("SEC_USER_AGENT") or None,
         }
-        if os.getenv("LLM_TIMEOUT"):
-            env_values["llm_timeout"] = float(os.environ["LLM_TIMEOUT"])
-        if os.getenv("LLM_REQUESTS_PER_MINUTE"):
-            env_values["llm_requests_per_minute"] = float(os.environ["LLM_REQUESTS_PER_MINUTE"])
+        for variable, name in NUMERIC_ENV.items():
+            if os.getenv(variable):
+                env_values[name] = float(os.environ[variable])
         if os.getenv("OUTPUT_DIR"):
             env_values["output_dir"] = Path(os.environ["OUTPUT_DIR"])
         known = {field.name for field in fields(cls)}

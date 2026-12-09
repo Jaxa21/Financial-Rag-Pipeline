@@ -43,6 +43,10 @@ def test_dataframe_has_a_stable_schema_even_when_empty() -> None:
     assert dict(insights_to_dataframe([]).schema) == INSIGHT_SCHEMA
 
 
+def test_schema_lists_every_insight_field() -> None:
+    assert set(INSIGHT_SCHEMA) == set(make_insight("AAPL", 0.1).model_dump())
+
+
 def test_summary_aggregates_documents_per_ticker(insights: pl.DataFrame) -> None:
     summary = summarize_by_ticker(insights)
     aapl = summary.filter(pl.col("ticker") == "AAPL").row(0, named=True)
