@@ -8,10 +8,16 @@ import pytest
 
 from financial_rag.evaluation import (
     SentenceScores,
+    accuracy_score,
+    bootstrap_interval,
+    compare_models,
     evaluate_predictions,
     load_dataset,
+    macro_f1_score,
     make_batch_classifier,
+    paired_bootstrap_difference,
     run_evaluation,
+    wilson_interval,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,10 +50,27 @@ def test_metrics_reject_mismatched_inputs() -> None:
         evaluate_predictions("bad", ["positive"], [])
 
 
-def test_bundled_dataset_is_balanced() -> None:
-    counts = dict(load_dataset(DATASET).group_by("label").len().iter_rows())
+def test_bundled_dataset_is_balanced_by_label_and_difficulty() -> None:
+    dataset = load_dataset(DATASET)
+    counts = {
+        (label, difficulty): n
+        for label, difficulty, n in dataset.group_by("label", "difficulty").len().iter_rows()
+    }
 
-    assert counts == {"negative": 15, "neutral": 15, "positive": 15}
+    assert dataset.height == 180
+    assert dataset["text"].n_unique() == 180
+    assert counts == {
+        (label, difficulty): 30
+        for label in ("negative", "neutral", "positive")
+        for difficulty in ("easy", "hard")
+    }
+
+
+def test_dataset_without_difficulty_column_gets_a_single_group(tmp_path: Path) -> None:
+    path = tmp_path / "plain.csv"
+    path.write_text("text,label\nSales rose sharply,positive\n", encoding="utf-8")
+
+    assert load_dataset(path)["difficulty"].to_list() == ["all"]
 
 
 def test_dataset_with_unknown_labels_is_rejected(tmp_path: Path) -> None:
@@ -62,11 +85,30 @@ def test_run_evaluation_writes_predictions_and_summary(tmp_path: Path) -> None:
     def always_neutral(texts: Sequence[str]) -> list[str]:
         return ["neutral"] * len(texts)
 
-    reports = run_evaluation(DATASET, {"baseline": always_neutral}, tmp_path)
+    def echo_truth(texts: Sequence[str]) -> list[str]:
+        truth = dict(zip(dataset["text"], dataset["label"], strict=True))
+        return [truth[text] for text in texts]
 
-    assert reports[0].accuracy == pytest.approx(1 / 3, abs=1e-3)
-    assert "baseline_pred" in pl.read_csv(tmp_path / "eval_predictions.csv").columns
-    assert pl.read_csv(tmp_path / "eval_summary.csv")["model"].to_list() == ["baseline"]
+    dataset = load_dataset(DATASET)
+    run = run_evaluation(
+        DATASET, {"oracle": echo_truth, "baseline": always_neutral}, tmp_path, resamples=200
+    )
+
+    oracle, baseline = run.reports
+    assert oracle.accuracy == 1.0
+    assert oracle.accuracy_ci[1] == 1.0
+    assert baseline.accuracy == pytest.approx(1 / 3, abs=1e-3)
+    assert baseline.accuracy_ci[0] < 1 / 3 < baseline.accuracy_ci[1]
+    assert run.comparisons[0].significant
+    assert {"oracle_pred", "baseline_pred"} <= set(
+        pl.read_csv(tmp_path / "eval_predictions.csv").columns
+    )
+    summary = pl.read_csv(tmp_path / "eval_summary.csv")
+    assert summary["model"].to_list() == ["oracle", "baseline"]
+    assert {"accuracy_ci_low", "macro_f1_ci_high"} <= set(summary.columns)
+    by_difficulty = pl.read_csv(tmp_path / "eval_by_difficulty.csv")
+    assert by_difficulty.filter(pl.col("model") == "baseline")["n"].to_list() == [90, 90]
+    assert pl.read_csv(tmp_path / "eval_comparison.csv")["significant"].to_list() == [True]
 
 
 class ScoresChain:
@@ -82,6 +124,16 @@ class ScoresChain:
         return SentenceScores(scores=[0.5, -0.5, 0.0][:1] * count)
 
 
+class KeywordChain:
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def invoke(self, inputs: dict) -> SentenceScores:
+        self.calls.append(inputs)
+        lines = inputs["sentences"].splitlines()
+        return SentenceScores(scores=[0.8 if "up" in line else -0.8 for line in lines])
+
+
 def test_batch_classifier_sends_several_sentences_per_request() -> None:
     chain = ScoresChain()
     classify = make_batch_classifier(chain, batch_size=15)
@@ -89,8 +141,22 @@ def test_batch_classifier_sends_several_sentences_per_request() -> None:
     labels = classify([f"sentence {i}" for i in range(45)])
 
     assert len(chain.calls) == 3
-    assert chain.calls[0]["sentences"].startswith("1. sentence 0\n2. sentence 1")
+    sent = [
+        line.split(". ", 1)[1] for call in chain.calls for line in call["sentences"].splitlines()
+    ]
+    assert sorted(sent) == sorted(f"sentence {i}" for i in range(45))
     assert labels == ["positive"] * 45
+
+
+def test_batches_are_shuffled_but_labels_keep_input_order() -> None:
+    texts = [f"up {i}" for i in range(15)] + [f"down {i}" for i in range(15)]
+    chain = KeywordChain()
+
+    labels = make_batch_classifier(chain, batch_size=15)(texts)
+
+    assert labels == ["positive"] * 15 + ["negative"] * 15
+    first_batch = chain.calls[0]["sentences"]
+    assert "up" in first_batch and "down" in first_batch
 
 
 def test_batch_classifier_retries_when_a_score_is_missing() -> None:
@@ -110,3 +176,53 @@ def test_batch_classifier_gives_up_after_repeated_mismatches() -> None:
 
     with pytest.raises(ValueError, match="did not return"):
         make_batch_classifier(AlwaysShort(), batch_size=2, attempts=2)(["a", "b"])
+
+
+def test_wilson_interval_matches_reference_values() -> None:
+    assert wilson_interval(8, 10) == pytest.approx((0.4902, 0.9433), abs=1e-4)
+    assert wilson_interval(45, 45)[1] == 1.0
+    assert wilson_interval(0, 20)[0] == 0.0
+    with pytest.raises(ValueError):
+        wilson_interval(3, 0)
+
+
+def test_bootstrap_interval_is_reproducible_and_brackets_the_estimate() -> None:
+    truth = ["positive", "negative", "neutral"] * 20
+    predicted = truth[:45] + ["neutral"] * 15
+
+    first = bootstrap_interval(truth, predicted, macro_f1_score, resamples=300, seed=1)
+    second = bootstrap_interval(truth, predicted, macro_f1_score, resamples=300, seed=1)
+
+    assert first == second
+    assert first[0] < macro_f1_score(truth, predicted) < first[1]
+    assert bootstrap_interval(truth, truth, accuracy_score, resamples=50) == (1.0, 1.0)
+
+
+def test_paired_difference_of_identical_models_is_zero() -> None:
+    truth = ["positive", "negative", "neutral"] * 10
+    predicted = ["positive"] * 30
+
+    point, interval = paired_bootstrap_difference(
+        truth, predicted, predicted, accuracy_score, resamples=100
+    )
+
+    assert point == 0.0
+    assert interval == (0.0, 0.0)
+
+
+def test_compare_models_flags_only_real_differences() -> None:
+    truth = ["positive", "negative", "neutral"] * 30
+    good = list(truth)
+    also_good = truth[:-1] + ["positive"]
+    bad = ["neutral"] * 90
+
+    comparisons = {
+        (c.model_a, c.model_b): c
+        for c in compare_models(
+            truth, {"good": good, "also_good": also_good, "bad": bad}, resamples=300
+        )
+    }
+
+    assert comparisons[("good", "bad")].significant
+    assert comparisons[("good", "bad")].macro_f1_diff > 0
+    assert not comparisons[("good", "also_good")].significant

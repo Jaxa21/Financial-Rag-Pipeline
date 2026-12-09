@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 
+import chromadb
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
@@ -46,11 +50,19 @@ def chunk_id(chunk: Document) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
+def index_documents(store: Chroma, documents: list[Document], settings: Settings) -> int:
+    chunks = chunk_documents(documents, settings.chunk_size, settings.chunk_overlap)
+    unique = {chunk_id(chunk): chunk for chunk in chunks}
+    ids = list(unique)
+    batch = list(unique.values())
+    for start in range(0, len(ids), BATCH_SIZE):
+        store.add_documents(batch[start : start + BATCH_SIZE], ids=ids[start : start + BATCH_SIZE])
+    return len(ids)
+
+
 def build_vectorstore(
     documents: list[Document], embeddings: Embeddings, settings: Settings
 ) -> Chroma:
-    chunks = chunk_documents(documents, settings.chunk_size, settings.chunk_overlap)
-    unique = {chunk_id(chunk): chunk for chunk in chunks}
     settings.chroma_dir.mkdir(parents=True, exist_ok=True)
     store = Chroma(
         collection_name=settings.collection_name,
@@ -58,9 +70,22 @@ def build_vectorstore(
         persist_directory=str(settings.chroma_dir),
     )
     store.reset_collection()
-    ids = list(unique)
-    batch = list(unique.values())
-    for start in range(0, len(ids), BATCH_SIZE):
-        store.add_documents(batch[start : start + BATCH_SIZE], ids=ids[start : start + BATCH_SIZE])
-    logger.info("Indexed %d chunks from %d documents", len(ids), len(documents))
+    count = index_documents(store, documents, settings)
+    logger.info("Indexed %d chunks from %d documents", count, len(documents))
     return store
+
+
+@contextmanager
+def ephemeral_vectorstore(
+    documents: list[Document], embeddings: Embeddings, settings: Settings
+) -> Iterator[Chroma]:
+    store = Chroma(
+        collection_name=f"request-{uuid.uuid4().hex}",
+        embedding_function=embeddings,
+        client=chromadb.EphemeralClient(),
+    )
+    try:
+        index_documents(store, documents, settings)
+        yield store
+    finally:
+        store.delete_collection()

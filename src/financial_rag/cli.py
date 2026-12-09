@@ -21,6 +21,7 @@ from financial_rag.config import Settings
 from financial_rag.evaluation import (
     build_finbert_classifier,
     build_llm_classifier,
+    format_comparison,
     format_report,
     run_evaluation,
 )
@@ -57,7 +58,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--models", nargs="+", choices=["llm", "finbert"], default=["llm", "finbert"]
     )
     evaluate.add_argument("--batch-size", type=int, default=15, help="sentences per LLM request")
+    evaluate.add_argument("--resamples", type=int, default=2000, help="bootstrap resamples")
+    evaluate.add_argument("--seed", type=int, default=13)
     evaluate.add_argument("--output-dir", type=Path)
+
+    serve = commands.add_parser("serve", help="start the HTTP API")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
     return parser
 
 
@@ -133,14 +140,24 @@ def run_pipeline(args: argparse.Namespace, settings: Settings) -> int:
 
 def run_eval(args: argparse.Namespace, settings: Settings) -> int:
     factories = {
-        "llm": lambda: build_llm_classifier(settings, args.batch_size),
+        "llm": lambda: build_llm_classifier(settings, args.batch_size, args.seed),
         "finbert": build_finbert_classifier,
     }
     classifiers = {name: factories[name]() for name in args.models}
-    reports = run_evaluation(args.dataset, classifiers, settings.output_dir)
-    for report in reports:
+    run = run_evaluation(args.dataset, classifiers, settings.output_dir, args.resamples, args.seed)
+    for report in run.reports:
         print()
         print(format_report(report))
+    for comparison in run.comparisons:
+        print()
+        print(format_comparison(comparison))
+    return 0
+
+
+def run_server(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    uvicorn.run("financial_rag.api:create_app", factory=True, host=args.host, port=args.port)
     return 0
 
 
@@ -153,6 +170,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         datefmt="%H:%M:%S",
     )
     logger.setLevel(logging.DEBUG if args.verbose else logging.INFO)
+    if args.command == "serve":
+        return run_server(args)
     settings = Settings.from_env(output_dir=args.output_dir)
     try:
         if args.command == "eval":

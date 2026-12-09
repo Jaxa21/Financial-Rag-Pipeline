@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    image: financial-rag:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OUTPUT_DIR: /data
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./outputs:/data
+    restart: unless-stopped

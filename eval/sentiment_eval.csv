@@ -1,46 +1,181 @@
-text,label
-"Quarterly revenue rose 18% year-over-year, well ahead of the company's own guidance.",positive
-"The board approved a new $10 billion share buyback and raised the quarterly dividend by 8%.",positive
-"Operating margin expanded by 240 basis points as cost-cutting measures took effect.",positive
-"Management raised full-year earnings guidance for the second time this year.",positive
-"The company signed a multi-year supply agreement with its largest customer, securing volumes through 2029.",positive
-"Net debt fell to its lowest level in a decade after strong free cash flow generation.",positive
-"Subscription renewals reached a record 96%, reducing churn across all customer segments.",positive
-"Regulators approved the merger without conditions, clearing the way for expected cost synergies.",positive
-"Order backlog grew 30% sequentially, giving the company visibility well into next year.",positive
-"The new product line sold out within days of launch, prompting the company to increase production.",positive
-"Credit rating agencies upgraded the company's outlook to positive after two years of deleveraging.",positive
-"Same-store sales grew in every region for the first time since the pandemic.",positive
-"Gross margin beat consensus estimates thanks to a richer product mix and lower freight costs.",positive
-"The company won a major government contract expected to add 5% to annual revenue.",positive
-"Analysts upgraded the stock after the firm reported its strongest quarter in five years.",positive
-"The company cut its full-year revenue forecast, citing weaker demand in Europe.",negative
-"Operating losses widened as the firm continued to discount heavily to defend market share.",negative
-"A product recall affecting two million units is expected to cost the company $400 million.",negative
-"The chief financial officer resigned unexpectedly amid an internal accounting review.",negative
-"Free cash flow turned negative for the third consecutive quarter.",negative
-"Regulators fined the bank $1.2 billion for failures in its anti-money-laundering controls.",negative
-"The company suspended its dividend to preserve cash after a sharp drop in orders.",negative
-"Inventory levels rose to a record high, raising concerns about future write-downs.",negative
-"The firm lost its largest customer, which accounted for roughly a fifth of annual sales.",negative
-"Gross margin contracted by 300 basis points due to rising input costs that could not be passed on.",negative
-"Credit rating agencies downgraded the company's debt to below investment grade.",negative
-"Shares fell after the drug failed to meet its primary endpoint in a late-stage trial.",negative
-"Management warned that new tariffs could reduce operating profit by up to 15% next year.",negative
-"The retailer announced the closure of 150 stores and 4,000 job cuts.",negative
-"Auditors flagged material weaknesses in the company's internal controls over financial reporting.",negative
-"The company will report second-quarter results on August 4 after the market closes.",neutral
-"The board appointed a new independent director to the audit committee.",neutral
-"The firm's headquarters are located in Austin, Texas.",neutral
-"The company reports its results in three segments: devices, services and licensing.",neutral
-"The annual shareholder meeting will be held virtually on May 14.",neutral
-"The company completed the previously announced transfer of its listing to a new exchange.",neutral
-"Revenue was in line with analyst expectations, and guidance was left unchanged.",neutral
-"The firm changed its fiscal year end from December to June.",neutral
-"The company employs approximately 45,000 people across 30 countries.",neutral
-"Management reiterated the targets presented at last year's investor day.",neutral
-"The company filed its annual report with the securities regulator on schedule.",neutral
-"The company's shares are listed on two stock exchanges.",neutral
-"The firm's products are sold through both direct and distributor channels.",neutral
-"The bond issue consists of two tranches maturing in 2031 and 2036.",neutral
-"The company's chief executive will present at an industry conference next month.",neutral
+text,label,difficulty
+"Quarterly revenue rose 18% year-over-year, well ahead of the company's own guidance.",positive,easy
+The board approved a new $10 billion share buyback and raised the quarterly dividend by 8%.,positive,easy
+Operating margin expanded by 240 basis points as cost-cutting measures took effect.,positive,easy
+Management raised full-year earnings guidance for the second time this year.,positive,easy
+"The company signed a multi-year supply agreement with its largest customer, securing volumes through 2029.",positive,easy
+Net debt fell to its lowest level in a decade after strong free cash flow generation.,positive,easy
+"Subscription renewals reached a record 96%, reducing churn across all customer segments.",positive,easy
+"Regulators approved the merger without conditions, clearing the way for expected cost synergies.",positive,easy
+"Order backlog grew 30% sequentially, giving the company visibility well into next year.",positive,easy
+"The new product line sold out within days of launch, prompting the company to increase production.",positive,easy
+Credit rating agencies upgraded the company's outlook to positive after two years of deleveraging.,positive,easy
+Same-store sales grew in every region for the first time since the pandemic.,positive,easy
+Gross margin beat consensus estimates thanks to a richer product mix and lower freight costs.,positive,easy
+The company won a major government contract expected to add 5% to annual revenue.,positive,easy
+Analysts upgraded the stock after the firm reported its strongest quarter in five years.,positive,easy
+Net income doubled compared with the same quarter last year.,positive,easy
+The company reported record quarterly bookings across all three divisions.,positive,easy
+"Cash from operations rose 25%, comfortably funding the expansion plan.",positive,easy
+The airline returned to profitability as passenger numbers recovered strongly.,positive,easy
+Customer acquisition costs fell for the fourth straight quarter while retention improved.,positive,easy
+The software maker beat both revenue and earnings estimates and lifted its annual outlook.,positive,easy
+Shareholders will receive a special dividend after a year of exceptional cash generation.,positive,easy
+"The miner's output hit an all-time high, helped by higher ore grades at its main site.",positive,easy
+Average revenue per user increased 12% as customers upgraded to premium plans.,positive,easy
+"The bank's capital ratio rose well above regulatory requirements, allowing larger payouts.",positive,easy
+Demand for the company's flagship product continues to outstrip supply.,positive,easy
+The company secured regulatory approval for its new drug two months ahead of schedule.,positive,easy
+"Operating expenses declined 9% while revenue kept growing, widening margins.",positive,easy
+International sales grew 40% and now account for a third of total revenue.,positive,easy
+"The firm refinanced its bonds at a much lower interest rate, cutting annual interest costs.",positive,easy
+"Revenue fell 3%, far less than the 10% decline analysts had expected.",positive,hard
+The net loss narrowed to $12 million from $85 million a year earlier.,positive,hard
+"The company cut its debt by half, removing the main concern investors had about the stock.",positive,hard
+"Despite a weak consumer backdrop, the retailer still grew same-store sales by 4%.",positive,hard
+"Although reported profit was hit by one-off restructuring costs, underlying earnings rose 18%.",positive,hard
+"The company settled the patent lawsuit for $40 million, well below the $300 million it had set aside.",positive,hard
+Short interest in the stock fell to its lowest level in three years.,positive,hard
+"Churn dropped to 1.2% from 2.5%, the lowest in the company's history.",positive,hard
+"Losses at the cloud division shrank for the fifth consecutive quarter, and management expects it to break even next year.",positive,hard
+"The company closed its unprofitable European stores, which should lift group margins by two points.",positive,hard
+"Inventory fell 30% from its peak, easing fears of further markdowns.",positive,hard
+The rating agency removed the company from its negative watch list.,positive,hard
+"Cost inflation slowed, and management no longer expects margin pressure in the second half.",positive,hard
+The drug's side-effect rate was lower than that of the existing standard treatment.,positive,hard
+The company no longer needs to raise equity after an asset sale brought in $1.5 billion.,positive,hard
+Delinquency rates on the bank's credit cards stopped rising for the first time in two years.,positive,hard
+The company won back two large customers it had lost to a competitor last year.,positive,hard
+"Unit costs fell below $30 per barrel, making the field profitable even at current low prices.",positive,hard
+The court dismissed the class-action suit against the company with prejudice.,positive,hard
+"The supplier dispute was resolved, and production returned to full capacity within a week.",positive,hard
+Free cash flow turned positive a year earlier than management had targeted.,positive,hard
+The order backlog would keep the factories busy for three years even if new orders stopped.,positive,hard
+The regulator lifted the clinical hold on the company's lead drug program.,positive,hard
+The strike ended with a contract that raises wages by less than analysts had feared.,positive,hard
+"Price cuts were smaller than expected, so gross margin held up better than in previous quarters.",positive,hard
+"After two years of declines, subscriber numbers grew again in the latest quarter.",positive,hard
+"The company repaid its government loan early, ending restrictions on dividends.",positive,hard
+Bad debt expense dropped as fewer customers fell behind on payments.,positive,hard
+The chief executive bought $5 million of shares in the open market after the results.,positive,hard
+"Even with the stronger dollar reducing reported sales by 4%, revenue grew 6% overall.",positive,hard
+"The company cut its full-year revenue forecast, citing weaker demand in Europe.",negative,easy
+Operating losses widened as the firm continued to discount heavily to defend market share.,negative,easy
+A product recall affecting two million units is expected to cost the company $400 million.,negative,easy
+The chief financial officer resigned unexpectedly amid an internal accounting review.,negative,easy
+Free cash flow turned negative for the third consecutive quarter.,negative,easy
+Regulators fined the bank $1.2 billion for failures in its anti-money-laundering controls.,negative,easy
+The company suspended its dividend to preserve cash after a sharp drop in orders.,negative,easy
+"Inventory levels rose to a record high, raising concerns about future write-downs.",negative,easy
+"The firm lost its largest customer, which accounted for roughly a fifth of annual sales.",negative,easy
+Gross margin contracted by 300 basis points due to rising input costs that could not be passed on.,negative,easy
+Credit rating agencies downgraded the company's debt to below investment grade.,negative,easy
+Shares fell after the drug failed to meet its primary endpoint in a late-stage trial.,negative,easy
+Management warned that new tariffs could reduce operating profit by up to 15% next year.,negative,easy
+"The retailer announced the closure of 150 stores and 4,000 job cuts.",negative,easy
+Auditors flagged material weaknesses in the company's internal controls over financial reporting.,negative,easy
+Net income fell 45% as demand weakened in every major market.,negative,easy
+The company missed revenue estimates for the third quarter in a row.,negative,easy
+A cyberattack disrupted operations for two weeks and exposed customer data.,negative,easy
+The insurer took a large charge after storm-related claims exceeded its reserves.,negative,easy
+Shipments dropped sharply after a key factory was shut down by a fire.,negative,easy
+"The company withdrew its full-year guidance, citing a sudden collapse in orders.",negative,easy
+Customer complaints surged following the botched rollout of the new billing system.,negative,easy
+The lender reported a sharp rise in bad loans and doubled its provisions.,negative,easy
+The company breached a debt covenant and is negotiating a waiver with its banks.,negative,easy
+Sales of the core product fell 20% as a cheaper rival gained market share.,negative,easy
+The regulator ordered the company to halt sales of its device pending a safety review.,negative,easy
+"The airline cancelled thousands of flights because of a pilot shortage, hurting bookings.",negative,easy
+Operating cash flow fell to a five-year low as working capital ballooned.,negative,easy
+The startup is running out of cash and has hired advisers to explore a sale.,negative,easy
+The company wrote down the value of its recent acquisition by $2 billion.,negative,easy
+"Revenue grew 2%, well below the 9% increase the company had guided to.",negative,hard
+"Profit beat estimates, but management cut its forecast for the rest of the year.",negative,hard
+Growth in the cloud business slowed to 15% from 35% a year ago.,negative,hard
+The company raised $800 million by selling new shares at a 20% discount to the market price.,negative,hard
+The chief executive sold 40% of her stake in the company last month.,negative,hard
+The company delayed the filing of its annual report to complete an internal investigation.,negative,hard
+Auditors included a going-concern warning in the latest annual report.,negative,hard
+Sales were flat even though the company doubled its marketing budget.,negative,hard
+"Margins held steady only because of a one-off tax benefit; excluding it, they fell sharply.",negative,hard
+"Record revenue came entirely from price increases, while unit volumes fell 8%.",negative,hard
+The new chief executive is the company's fourth in five years.,negative,hard
+Receivables grew three times faster than sales as the company gave distributors longer to pay.,negative,hard
+"The dividend was maintained, but it now exceeds the company's earnings.",negative,hard
+The product launch was postponed for the second time because of software problems.,negative,hard
+Management described the quarter as 'challenging' and declined to give guidance.,negative,hard
+The company's largest shareholder announced plans to sell its entire stake.,negative,hard
+Revenue rose only because of an acquisition; organic sales declined 5%.,negative,hard
+Interest costs now consume more than half of the company's operating profit.,negative,hard
+"The trial met its primary endpoint, but the drug caused serious liver problems in some patients.",negative,hard
+"The company spent more on share buybacks than it generated in free cash flow, funding the gap with debt.",negative,hard
+"Order intake fell below revenue for the third straight quarter, shrinking the backlog.",negative,hard
+The bank's net interest margin peaked last quarter and is expected to decline as rates fall.,negative,hard
+The regulator approved the merger only on condition that the company sells its most profitable unit.,negative,hard
+The company cut the price of its flagship product by 25% to defend its market share.,negative,hard
+The chief financial officer left after only eight months in the role.,negative,hard
+Warranty claims on last year's models are running well above the amounts the company reserved.,negative,hard
+"The company changed its revenue recognition method, which flattered this year's growth rate.",negative,hard
+"Adjusted earnings rose, but the company excluded a growing share of its costs from the adjusted figure.",negative,hard
+"Patent protection on the company's best-selling drug expires next year, and no replacement is close to approval.",negative,hard
+The company met its sales target only by offering record discounts in the last week of the quarter.,negative,hard
+The company will report second-quarter results on August 4 after the market closes.,neutral,easy
+The board appointed a new independent director to the audit committee.,neutral,easy
+"The firm's headquarters are located in Austin, Texas.",neutral,easy
+"The company reports its results in three segments: devices, services and licensing.",neutral,easy
+The annual shareholder meeting will be held virtually on May 14.,neutral,easy
+The company completed the previously announced transfer of its listing to a new exchange.,neutral,easy
+"Revenue was in line with analyst expectations, and guidance was left unchanged.",neutral,easy
+The firm changed its fiscal year end from December to June.,neutral,easy
+"The company employs approximately 45,000 people across 30 countries.",neutral,easy
+Management reiterated the targets presented at last year's investor day.,neutral,easy
+The company filed its annual report with the securities regulator on schedule.,neutral,easy
+The company's shares are listed on two stock exchanges.,neutral,easy
+The firm's products are sold through both direct and distributor channels.,neutral,easy
+The bond issue consists of two tranches maturing in 2031 and 2036.,neutral,easy
+The company's chief executive will present at an industry conference next month.,neutral,easy
+The company will hold its next earnings call on the first Tuesday of February.,neutral,easy
+"The board consists of eleven directors, nine of whom are independent.",neutral,easy
+"The firm operates manufacturing plants in Mexico, Poland and Vietnam.",neutral,easy
+Results are presented in U.S. dollars and prepared under U.S. GAAP.,neutral,easy
+The company's ticker symbol will remain unchanged after the rebranding.,neutral,easy
+The quarterly report covers the three months ended September 30.,neutral,easy
+The chief operating officer also oversees the company's logistics division.,neutral,easy
+The company sells its products to both retail and business customers.,neutral,easy
+The annual report was published in English and German.,neutral,easy
+The firm's fiscal year begins on the first day of October.,neutral,easy
+The meeting agenda includes the election of directors and the appointment of auditors.,neutral,easy
+The company's research center is located near its headquarters.,neutral,easy
+The notes are denominated in euros and listed in Luxembourg.,neutral,easy
+The company lists its main competitors in the business section of its annual report.,neutral,easy
+Management will answer questions from analysts after the presentation.,neutral,easy
+Revenue and earnings both matched consensus estimates almost exactly.,neutral,hard
+The company's loss-prevention team was moved into the security department.,neutral,hard
+"The risk factors section lists competition, regulation and currency movements among the uncertainties the company faces.",neutral,hard
+Our results may vary from quarter to quarter because of factors outside our control.,neutral,hard
+"Higher sales in Asia were offset by lower sales in Europe, leaving total revenue unchanged.",neutral,hard
+The company's growth strategy is described in detail in the annual report.,neutral,hard
+The bank's crisis management plan is reviewed by the board every year.,neutral,hard
+The firm reports bad debts in a separate line of the income statement.,neutral,hard
+The operating margin was unchanged from the prior year at 14%.,neutral,hard
+"The company expects the merger to close in the second quarter, as previously announced.",neutral,hard
+"Cost of goods sold includes freight, packaging and warehouse expenses.",neutral,hard
+The company will report restructuring charges as a separate item from next year.,neutral,hard
+The strike at a competitor's plant has no effect on the company's supply chain.,neutral,hard
+The company tests its goodwill for impairment once a year.,neutral,hard
+"Like other banks, the company is subject to stress tests by the central bank.",neutral,hard
+"The chief executive's pay package was approved by 85% of shareholders, in line with last year.",neutral,hard
+The company hedges about half of its expected fuel consumption one year ahead.,neutral,hard
+"Gains in the investment portfolio were offset by losses in the trading book, leaving net income unchanged.",neutral,hard
+The board will decide on the dividend at its meeting in March.,neutral,hard
+"The chief executive will step down at the end of her term, as planned since 2024.",neutral,hard
+The new accounting standard has no material impact on the company's results.,neutral,hard
+"The company's shares fell and then recovered during the day, closing unchanged.",neutral,hard
+Volatile commodity prices are a normal feature of the company's business.,neutral,hard
+The company restated its target to cut emissions by 30% by 2030 in its sustainability report.,neutral,hard
+"The firm's lawyers continue to defend the case, which was first filed in 2023.",neutral,hard
+Weaker results in the retail unit were balanced by stronger results in the wholesale unit.,neutral,hard
+The company describes itself as a growth company in its investor materials.,neutral,hard
+"The plant was closed for two weeks for scheduled maintenance, as it is every summer.",neutral,hard
+Unemployment figures released today had no direct bearing on the company's outlook.,neutral,hard
+Analysts' price targets for the stock range from $40 to $70.,neutral,hard

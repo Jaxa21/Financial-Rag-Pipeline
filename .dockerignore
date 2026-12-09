@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+venv
+.env
+outputs
+tests
+**/__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+.ruff_cache
+Dockerfile
+compose.yaml
