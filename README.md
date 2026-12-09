@@ -2,8 +2,7 @@
 
 ![CI](https://github.com/Jaxa21/Financial-Rag-Pipeline/actions/workflows/ci.yml/badge.svg)
 
-Turns SEC 10-K/10-Q filings, news, earnings call excerpts into structured sentiment and risk data, available as a CLI and as a REST API. Each document is indexed in a local vector database, the most relevant passages are retrieved, and an LLM returns a strict Pydantic object. The LLM must also quote the sentence its answer is based on, and the pipeline checks that the quote really appears in the source text. The results are aggregated with Polars into per-company summaries, a risk ranking and a sentiment time series.
-
+Turns SEC 10-K/10-Q filings, news and earnings call excerpts into structured sentiment and risk data, available as a CLI and as a REST API. Each document is indexed in a local vector database, the most relevant passages are retrieved, and an LLM returns a strict Pydantic object. The LLM must also quote the sentence its answer is based on, and the pipeline checks that the quote really appears in the source text. The results are aggregated with Polars into per-company summaries, a risk ranking and a sentiment time series.
 
 ## Architecture
 
@@ -26,9 +25,7 @@ flowchart LR
 
 ## Design decisions
 
- The ticker, source and date are taken from the document metadata. If nothing is indexed for a ticker, the pipeline reports it instead of falling back to another company's text. The sentiment label is computed from the sentiment score (with a neutral band of ±0.15). 
- The model must also quote the sentence its answer is based on, and the pipeline checks that the quote really appears in the retrieved text, which is a cheap, deterministic way to catch hallucinated reasoning without a second LLM call. Finally, retrieval matters most for full filings: a 10-K Risk Factors section can exceed 100,000 characters, so two queries, one about risks and one about the outlook, select the passages worth sending to the model. Short news items fit into a few chunks and are retrieved whole, which is expected.
-
+The ticker, source and date are taken from the document metadata. If nothing is indexed for a ticker, the pipeline reports it instead of falling back to another company's text. The sentiment label is computed from the sentiment score within a neutral band of ±0.15. The model must also quote the sentence its answer is based on, and the pipeline checks that the quote really appears in the retrieved text. Finally, retrieval matters most for full filings such as a 10-K Risk Factors section can exceed 100,000 characters, so two queries, one about risks and one about the outlook, select the passages worth sending to the model. Short news items fit into a few chunks and are retrieved whole, which is expected.
 
 ## Quickstart
 
@@ -40,18 +37,18 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install --no-deps -e .
 cp .env.example .env
-financial-rag run --tickers AAPL TSLA NVDA
+financial-rag run AAPL TSLA NVDA
 ```
 
-Set `LLM_MODEL` to use another model. Add `SEC_USER_AGENT` if you use the SEC source. On a free tier, set `LLM_REQUESTS_PER_MINUTE` just below your limit so requests are spread out.
+Set `LLM_MODEL` to use another model. Add `SEC_USER_AGENT` if you use the SEC source. On a free tier, set `LLM_REQUESTS_PER_MINUTE` just below your limit so requests are spread out. Tickers are given as arguments, and options that take several values are repeated (`--form 10-K --form 10-Q`). Run `financial-rag --help` to see all options.
 
 ## Data sources
 
 | Source | Command | Notes |
 | --- | --- | --- |
 | Local files | `financial-rag run --source local --data-dir sample_data` | File names follow `TICKER_YYYY-MM-DD_type.txt`; the date is optional. |
-| yfinance | `financial-rag run --source yfinance --tickers AAPL MSFT --max-news 10` | Headlines and summaries, no API key needed. |
-| SEC EDGAR | `financial-rag run --source sec --tickers AAPL NVDA --forms 10-K 10-Q --filings 2` | Full filings. Requires `SEC_USER_AGENT="Name email@example.com"`, as asked by the SEC. |
+| yfinance | `financial-rag run AAPL MSFT --source yfinance --max-news 10` | Headlines and summaries, no API key needed. |
+| SEC EDGAR | `financial-rag run AAPL NVDA --source sec --form 10-K --form 10-Q --filings 2` | Risk Factors and MD&A sections, fetched with [edgartools](https://github.com/dgunning/edgartools). Requires `SEC_USER_AGENT="Name email@example.com"`, as asked by the SEC. |
 
 Use `--no-cache` to force fresh LLM calls and `-v` for debug logging.
 
@@ -80,7 +77,7 @@ docker compose up --build
 This builds the image, reads `.env`, and serves the API on port 8000. The image installs the CPU-only build of PyTorch and includes the embedding model, so the container starts without downloading it. Output files and the LLM cache are stored in `./outputs` on the host. The CLI runs in the same image:
 
 ```bash
-docker compose run --rm api financial-rag run --source sec --tickers AAPL NVDA TSLA
+docker compose run --rm api financial-rag run AAPL NVDA TSLA --source sec
 docker compose run --rm api financial-rag eval
 ```
 
@@ -90,16 +87,14 @@ The image is about 2 GB, mostly PyTorch and the transformer libraries.
 
 All files are written to `outputs/`.
 
-
-
-`insights.csv`  Ticker, source, doc_type, published, company_name, sentiment_score, sentiment_label, key_risk_factor, evidence, evidence_grounded, confidence, n_chunks, model. |
-`summary.csv` Present number of documents, average and confidence-weighted sentiment, min, max, average confidence, share of grounded evidence, latest document date per ticker
-`risk_ranking.csv` Tickers ordered from the most negative document, with the key risk and its supporting quote. 
-`timeseries.csv`  Weekly average sentiment per ticker. 
+- `insights.csv`: one row per document with ticker, source, doc_type, published, company_name, sentiment_score, sentiment_label, key_risk_factor, evidence, evidence_grounded, confidence, n_chunks and model.
+- `summary.csv`: per ticker, the number of documents, average and confidence-weighted sentiment, minimum and maximum, average confidence, share of grounded evidence and the latest document date.
+- `risk_ranking.csv`: tickers ordered from the most negative document, with the key risk and its supporting quote.
+- `timeseries.csv`: weekly average sentiment per ticker.
 
 ## Example output
 
-Run on 1 December 2026 with `financial-rag run --source sec --tickers AAPL NVDA TSLA` and `gemini-3.5-flash-lite`, using the latest 10-K filing for each company (715 indexed chunks in total):
+Run on 1 December 2026 with `financial-rag run AAPL NVDA TSLA --source sec` and `gemini-3.5-flash-lite`, using the latest 10-K filing for each company (715 indexed chunks in total):
 
 | Ticker | 10-K filed | Sentiment | Key risk factor | Evidence grounded | Confidence |
 | --- | --- | --- | --- | --- | --- |
@@ -113,18 +108,19 @@ LLM output varies between models and runs, so treat these numbers as an illustra
 
 ```bash
 financial-rag eval
-financial-rag eval --models llm --dataset path/to/labelled.csv
+financial-rag eval --model llm --dataset path/to/labelled.csv
 ```
 
-The command compares the LLM scorer (same prompt style and thresholds as the pipeline) with the [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) baseline on `eval/sentiment_eval.csv`.
+The command compares the LLM scorer with the [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) baseline on `eval/sentiment_eval.csv`.
 
 **Dataset.** The bundled set has 180 synthetic sentences written for this project and labelled by a single annotator, balanced across negative, neutral and positive. Half of them are marked `easy` (clear wording) and half `hard`: results judged against expectations ("revenue fell 3%, far less than the 10% analysts expected"), negative facts behind positive words ("record revenue came entirely from price increases"), sentiment words in neutral statements ("the loss-prevention team was moved") and risk-factor boilerplate. Any CSV with `text` and `label` columns (and optionally `difficulty`) can be used instead, for example Financial PhraseBank.
 
 **Method.**
 
-- The LLM receives 15 sentences per request. The sentences are shuffled with a fixed seed first, so each batch mixes the classes. 
-- Accuracy is reported with a 95% Wilson interval and macro-F1 with a 95% bootstrap interval on 2,000 resamples.
-- The two models are compared with a paired bootstrap on the same resamples. A difference counts as significant only when its 95% interval excludes zero.
+- The LLM receives 15 sentences per request. The sentences are shuffled with a fixed seed first, so each batch mixes the classes.
+- Metrics are computed with scikit-learn. Accuracy is reported with a 95% Wilson interval and macro-F1 with a 95% bootstrap interval on 2,000 resamples, both computed with SciPy.
+- The two models are compared with a paired bootstrap on the same resamples.
+- A difference counts as significant only when its 95% interval excludes zero.
 - Accuracy is broken down by difficulty.
 
 **Results** (8 December 2026, `gemini-3.5-flash-lite` vs `ProsusAI/finbert`, n = 180, 95% intervals):
@@ -142,11 +138,11 @@ The paired bootstrap gives a macro-F1 difference of +0.253 [0.187, 0.320] in fav
 
 ## Roadmap
 
-- Validate sentiment against market reactions, e.g. abnormal returns around filing dates.
+- More strict validataion sentiment against market reactions.
 - Measure retrieval quality (recall@k on labelled passages) and compare finance-specific embedding models.
 - Hybrid search (BM25 plus vectors) for exact terms such as product names and regulations.
 - Track prompt changes against the evaluation set.
-- Add Azure OpenAI as a third provider, so the whole deployment can stay within Azure.
+- Add Azure OpenAI as a third provider.
 
 ## License
 
